@@ -5,7 +5,7 @@
  * @package CkoTheme
  */
 
-define( 'CKO_THEME_VERSION', '1.0.0' );
+define( 'CKO_THEME_VERSION', '1.0.1' );
 define( 'CKO_THEME_DIR', get_template_directory() );
 define( 'CKO_THEME_URI', get_template_directory_uri() );
 
