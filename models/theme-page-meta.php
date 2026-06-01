@@ -9,13 +9,54 @@ if ( ! function_exists( 'cko_register_page_meta_boxes' ) ) {
 	/**
 	 * Register meta boxes for pages.
 	 */
-	function cko_register_page_meta_boxes() {
+	function cko_register_page_meta_boxes( $post = null ) {
 		add_meta_box( 'cko-language-settings', __( 'CKO • Language Settings', 'cko-theme' ), 'cko_render_language_settings_meta_box', 'page', 'side', 'default' );
 		add_meta_box( 'cko-frontpage-content', __( 'CKO • Front Page Content', 'cko-theme' ), 'cko_render_frontpage_content_meta_box', 'page', 'normal', 'default' );
 		add_meta_box( 'cko-impact-items', __( 'CKO • Impact Items', 'cko-theme' ), 'cko_render_impact_items_meta_box', 'page', 'normal', 'default' );
+
+		if ( $post instanceof WP_Post && (int) get_option( 'page_on_front' ) === (int) $post->ID ) {
+			add_meta_box( 'cko-frontpage-slider', __( 'CKO • Front Page Slider', 'cko-theme' ), 'cko_render_frontpage_slider_meta_box', 'page', 'normal', 'default' );
+		}
 	}
 }
 add_action( 'add_meta_boxes_page', 'cko_register_page_meta_boxes' );
+
+if ( ! function_exists( 'cko_enqueue_page_meta_assets' ) ) {
+	/**
+	 * Enqueue media controls for page meta boxes.
+	 *
+	 * @param string $hook_suffix Current admin page.
+	 */
+	function cko_enqueue_page_meta_assets( $hook_suffix ) {
+		if ( ! in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) ) {
+			return;
+		}
+
+		$screen = get_current_screen();
+		if ( ! $screen || 'page' !== $screen->post_type ) {
+			return;
+		}
+
+		wp_enqueue_media();
+		wp_enqueue_script(
+			'cko-admin-page-meta',
+			CKO_THEME_URI . '/assets/js/admin-page-meta.js',
+			array(),
+			CKO_THEME_VERSION,
+			true
+		);
+		wp_localize_script(
+			'cko-admin-page-meta',
+			'ckoPageMeta',
+			array(
+				'chooseImage'  => __( 'Choose image', 'cko-theme' ),
+				'replaceImage' => __( 'Replace image', 'cko-theme' ),
+				'useImage'     => __( 'Use this image', 'cko-theme' ),
+			)
+		);
+	}
+}
+add_action( 'admin_enqueue_scripts', 'cko_enqueue_page_meta_assets' );
 
 if ( ! function_exists( 'cko_render_language_settings_meta_box' ) ) {
 	/**
@@ -107,6 +148,42 @@ if ( ! function_exists( 'cko_render_frontpage_content_meta_box' ) ) {
 	}
 }
 
+if ( ! function_exists( 'cko_render_frontpage_slider_meta_box' ) ) {
+	/**
+	 * Render front page slider image fields.
+	 *
+	 * @param WP_Post $post Current post object.
+	 */
+	function cko_render_frontpage_slider_meta_box( $post ) {
+		wp_nonce_field( 'cko_save_page_meta', 'cko_page_meta_nonce' );
+
+		$image_ids = get_post_meta( $post->ID, 'cko_front_page_slider_images', true );
+		$image_ids = is_array( $image_ids ) ? array_slice( array_values( array_filter( array_map( 'absint', $image_ids ) ) ), 0, 7 ) : array();
+		?>
+		<p style="margin-top:0;"><?php esc_html_e( 'Select up to 7 images. Empty slots are ignored on the front page.', 'cko-theme' ); ?></p>
+		<div class="cko-slider-meta">
+			<?php for ( $index = 0; $index < 7; $index++ ) : ?>
+				<?php
+				$image_id  = isset( $image_ids[ $index ] ) ? absint( $image_ids[ $index ] ) : 0;
+				$thumb_url = $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : '';
+				?>
+				<div class="cko-slider-image-row<?php echo $image_id ? ' has-image' : ''; ?>" style="border:1px solid #ddd;padding:12px;margin-bottom:12px;" data-index="<?php echo esc_attr( $index ); ?>">
+					<h4 style="margin:0 0 10px;"><?php echo esc_html( sprintf( __( 'Slider image %d', 'cko-theme' ), $index + 1 ) ); ?></h4>
+					<div class="cko-slider-preview" style="min-height:80px;margin-bottom:10px;">
+						<?php if ( $thumb_url ) : ?>
+							<img src="<?php echo esc_url( $thumb_url ); ?>" alt="" style="display:block;max-width:120px;height:auto;">
+						<?php endif; ?>
+					</div>
+					<input type="hidden" class="cko-slider-image-id" name="cko_front_page_slider_images[]" value="<?php echo esc_attr( $image_id ); ?>">
+					<button type="button" class="button cko-slider-upload-button"><?php echo esc_html( $image_id ? __( 'Replace image', 'cko-theme' ) : __( 'Choose image', 'cko-theme' ) ); ?></button>
+					<button type="button" class="button cko-slider-remove-button" <?php echo $image_id ? '' : 'hidden'; ?>><?php esc_html_e( 'Remove', 'cko-theme' ); ?></button>
+				</div>
+			<?php endfor; ?>
+		</div>
+		<?php
+	}
+}
+
 if ( ! function_exists( 'cko_render_impact_items_meta_box' ) ) {
 	/**
 	 * Render fixed 3 impact items fields.
@@ -190,6 +267,29 @@ if ( ! function_exists( 'cko_save_page_meta_fields' ) ) {
 				);
 			}
 			update_post_meta( $post_id, 'cko_impact_items', $items );
+		}
+
+		if ( isset( $_POST['cko_front_page_slider_images'] ) && is_array( $_POST['cko_front_page_slider_images'] ) ) {
+			$raw_image_ids = wp_unslash( $_POST['cko_front_page_slider_images'] );
+			$image_ids     = array();
+
+			foreach ( $raw_image_ids as $raw_image_id ) {
+				$image_id = absint( $raw_image_id );
+				if ( ! $image_id || 'attachment' !== get_post_type( $image_id ) || ! wp_attachment_is_image( $image_id ) ) {
+					continue;
+				}
+
+				$image_ids[] = $image_id;
+				if ( 7 <= count( $image_ids ) ) {
+					break;
+				}
+			}
+
+			if ( empty( $image_ids ) ) {
+				delete_post_meta( $post_id, 'cko_front_page_slider_images' );
+			} else {
+				update_post_meta( $post_id, 'cko_front_page_slider_images', $image_ids );
+			}
 		}
 	}
 }

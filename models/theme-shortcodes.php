@@ -16,22 +16,7 @@ if ( ! function_exists( 'cko_render_news_cards' ) ) {
 		ob_start();
 		while ( $query->have_posts() ) :
 			$query->the_post();
-			?>
-			<article <?php post_class( 'cko-news-card card reveal' ); ?>>
-				<a class="cko-news-thumb" href="<?php the_permalink(); ?>">
-					<?php if ( has_post_thumbnail() ) : ?>
-						<?php the_post_thumbnail( 'medium_large' ); ?>
-					<?php else : ?>
-						<span class="cko-news-placeholder"></span>
-					<?php endif; ?>
-				</a>
-				<div class="cko-news-content">
-					<h3><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3>
-					<p><?php echo esc_html( wp_trim_words( get_the_excerpt(), 20 ) ); ?></p>
-					<a class="cko-news-readmore" href="<?php the_permalink(); ?>"><?php esc_html_e( 'Pročitaj više', 'cko-theme' ); ?></a>
-				</div>
-			</article>
-			<?php
+			get_template_part( 'views/template-parts/news-card' );
 		endwhile;
 		return ob_get_clean();
 	}

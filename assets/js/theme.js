@@ -62,6 +62,81 @@
     });
   }
 
+  const sliders = document.querySelectorAll('.hero-slider');
+  sliders.forEach((slider) => {
+    const slides = Array.from(slider.querySelectorAll('.hero-slider__slide'));
+    const dots = Array.from(slider.querySelectorAll('[data-slider-dot]'));
+    const previousButton = slider.querySelector('[data-slider-prev]');
+    const nextButton = slider.querySelector('[data-slider-next]');
+    const delay = Math.max(2500, Number(slider.dataset.sliderDelay || '5000'));
+    let currentIndex = Math.max(
+      0,
+      slides.findIndex((slide) => slide.classList.contains('is-active'))
+    );
+    let timerId = null;
+
+    if (!slides.length) {
+      return;
+    }
+
+    const showSlide = (index) => {
+      currentIndex = (index + slides.length) % slides.length;
+
+      slides.forEach((slide, slideIndex) => {
+        const isActive = slideIndex === currentIndex;
+        slide.classList.toggle('is-active', isActive);
+        slide.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+      });
+
+      dots.forEach((dot, dotIndex) => {
+        const isActive = dotIndex === currentIndex;
+        dot.classList.toggle('is-active', isActive);
+        dot.setAttribute('aria-current', isActive ? 'true' : 'false');
+      });
+    };
+
+    const stopAutoplay = () => {
+      if (timerId) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+    };
+
+    const startAutoplay = () => {
+      if (slides.length < 2) {
+        return;
+      }
+
+      stopAutoplay();
+      timerId = window.setInterval(() => showSlide(currentIndex + 1), delay);
+    };
+
+    previousButton?.addEventListener('click', () => {
+      showSlide(currentIndex - 1);
+      startAutoplay();
+    });
+
+    nextButton?.addEventListener('click', () => {
+      showSlide(currentIndex + 1);
+      startAutoplay();
+    });
+
+    dots.forEach((dot) => {
+      dot.addEventListener('click', () => {
+        showSlide(Number(dot.dataset.sliderDot || '0'));
+        startAutoplay();
+      });
+    });
+
+    slider.addEventListener('mouseenter', stopAutoplay);
+    slider.addEventListener('mouseleave', startAutoplay);
+    slider.addEventListener('focusin', stopAutoplay);
+    slider.addEventListener('focusout', startAutoplay);
+
+    showSlide(currentIndex);
+    startAutoplay();
+  });
+
   const loadMoreButtons = document.querySelectorAll('.cko-load-more');
   loadMoreButtons.forEach((button) => {
     button.addEventListener('click', async () => {

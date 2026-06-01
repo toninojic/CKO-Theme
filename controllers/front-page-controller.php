@@ -5,6 +5,40 @@
  * @package CkoTheme
  */
 
+if ( ! function_exists( 'cko_get_front_page_slider_images' ) ) {
+	/**
+	 * Get front-page slider images from saved attachment IDs.
+	 *
+	 * @param int $page_id Page ID.
+	 * @return array<int, array{id:int,url:string,alt:string}>
+	 */
+	function cko_get_front_page_slider_images( $page_id ) {
+		$image_ids = get_post_meta( $page_id, 'cko_front_page_slider_images', true );
+		$image_ids = is_array( $image_ids ) ? array_slice( array_values( array_filter( array_map( 'absint', $image_ids ) ) ), 0, 7 ) : array();
+		$images    = array();
+
+		foreach ( $image_ids as $image_id ) {
+			$image_url = wp_get_attachment_image_url( $image_id, 'full' );
+			if ( ! $image_url ) {
+				continue;
+			}
+
+			$image_alt = (string) get_post_meta( $image_id, '_wp_attachment_image_alt', true );
+			if ( '' === $image_alt ) {
+				$image_alt = get_the_title( $image_id );
+			}
+
+			$images[] = array(
+				'id'  => $image_id,
+				'url' => $image_url,
+				'alt' => $image_alt,
+			);
+		}
+
+		return $images;
+	}
+}
+
 if ( ! function_exists( 'cko_get_front_page_data' ) ) {
 	/**
 	 * Build front-page data from page meta.
@@ -55,6 +89,7 @@ if ( ! function_exists( 'cko_get_front_page_data' ) ) {
 			'hero_cta_text'          => get_post_meta( $page_id, 'cko_hero_cta_text', true ) ?: __( 'Saznaj više', 'cko-theme' ),
 			'hero_cta_url'           => get_post_meta( $page_id, 'cko_hero_cta_url', true ) ?: '#',
 			'hero_image'             => get_the_post_thumbnail_url( $page_id, 'full' ),
+			'slider_images'          => cko_get_front_page_slider_images( $page_id ),
 			'impact_title'           => get_post_meta( $page_id, 'cko_impact_title', true ) ?: __( 'Naš uticaj', 'cko-theme' ),
 			'impact_items'           => $impact_items,
 			'recent_news_title'      => get_post_meta( $page_id, 'cko_recent_news_title', true ) ?: __( 'Recent News', 'cko-theme' ),
