@@ -1,24 +1,24 @@
 <?php
 /**
- * Reusable news card template.
+ * Kartica vesti.
  *
  * @package CkoTheme
  */
 
-$post_url   = get_permalink();
-$post_title = get_the_title();
+$project = cko_get_post_project( get_the_ID() );
 ?>
-<article <?php post_class( 'cko-news-card card reveal' ); ?>>
-	<a class="cko-news-thumb" href="<?php echo esc_url( $post_url ); ?>">
+<article <?php post_class( 'news-card' ); ?>>
+	<a class="news-thumb" href="<?php the_permalink(); ?>" tabindex="-1" aria-hidden="true">
 		<?php if ( has_post_thumbnail() ) : ?>
-			<?php echo wp_kses_post( get_the_post_thumbnail( get_the_ID(), 'medium_large' ) ); ?>
+			<?php the_post_thumbnail( 'medium_large', array( 'alt' => '' ) ); ?>
 		<?php else : ?>
-			<span class="cko-news-placeholder"></span>
+			<span class="face-arch"></span>
 		<?php endif; ?>
 	</a>
-	<div class="cko-news-content">
-		<h3><a href="<?php echo esc_url( $post_url ); ?>"><?php echo esc_html( $post_title ); ?></a></h3>
-		<p><?php echo esc_html( wp_trim_words( get_the_excerpt(), 20 ) ); ?></p>
-		<a class="cko-news-readmore" href="<?php echo esc_url( $post_url ); ?>"><?php esc_html_e( 'Pročitaj više', 'cko-theme' ); ?></a>
-	</div>
+	<?php if ( $project ) : ?>
+		<a class="project-tag color-<?php echo esc_attr( cko_project_color( $project->ID ) ); ?>" href="<?php echo esc_url( get_permalink( $project ) ); ?>"><?php echo esc_html( get_the_title( $project ) ); ?></a>
+	<?php endif; ?>
+	<h3><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3>
+	<p class="news-meta"><?php echo esc_html( ( 'notice' === get_post_meta( get_the_ID(), 'cko_post_kind', true ) ? cko_t( 'notice' ) . ', ' : '' ) . cko_format_date( get_the_date( 'Y-m-d' ) ) ); ?></p>
+	<p><?php echo esc_html( wp_trim_words( get_the_excerpt(), 22 ) ); ?></p>
 </article>

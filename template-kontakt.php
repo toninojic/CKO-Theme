@@ -1,6 +1,6 @@
 <?php
 /**
- * Template Name: Kontaktiraj nas
+ * Template Name: Kontakt
  *
  * @package CkoTheme
  */

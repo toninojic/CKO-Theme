@@ -5,109 +5,87 @@
  * @package CkoTheme
  */
 
-if ( ! function_exists( 'cko_get_front_page_slider_images' ) ) {
-	/**
-	 * Get front-page slider images from saved attachment IDs.
-	 *
-	 * @param int $page_id Page ID.
-	 * @return array<int, array{id:int,url:string,alt:string}>
-	 */
-	function cko_get_front_page_slider_images( $page_id ) {
-		$image_ids = get_post_meta( $page_id, 'cko_front_page_slider_images', true );
-		$image_ids = is_array( $image_ids ) ? array_slice( array_values( array_filter( array_map( 'absint', $image_ids ) ) ), 0, 7 ) : array();
-		$images    = array();
-
-		foreach ( $image_ids as $image_id ) {
-			$image_url = wp_get_attachment_image_url( $image_id, 'full' );
-			if ( ! $image_url ) {
-				continue;
-			}
-
-			$image_alt = (string) get_post_meta( $image_id, '_wp_attachment_image_alt', true );
-			if ( '' === $image_alt ) {
-				$image_alt = get_the_title( $image_id );
-			}
-
-			$images[] = array(
-				'id'  => $image_id,
-				'url' => $image_url,
-				'alt' => $image_alt,
-			);
+/**
+ * ID-jevi slika na vrhu. Engleska početna bez svojih slika koristi srpske.
+ *
+ * @param int $page_id Stranica.
+ * @return int[]
+ */
+function cko_get_front_page_slider_ids( $page_id ) {
+	foreach ( array( $page_id, (int) get_option( 'page_on_front' ) ) as $id ) {
+		$images = get_post_meta( $id, 'cko_front_page_slider_images', true );
+		$images = is_array( $images ) ? array_filter( array_map( 'absint', $images ), 'wp_attachment_is_image' ) : array();
+		if ( ! $images && has_post_thumbnail( $id ) ) {
+			$images = array( get_post_thumbnail_id( $id ) );
 		}
-
-		return $images;
+		if ( $images ) {
+			return array_slice( array_values( $images ), 0, 7 );
+		}
 	}
+	return array();
 }
 
-if ( ! function_exists( 'cko_get_front_page_data' ) ) {
-	/**
-	 * Build front-page data from page meta.
-	 *
-	 * @return array<string, mixed>
-	 */
-	function cko_get_front_page_data() {
-		$page_id = get_queried_object_id();
-
-		$impact_items = get_post_meta( $page_id, 'cko_impact_items', true );
-		$impact_items = is_array( $impact_items ) ? array_values( $impact_items ) : array();
-
-		$impact_defaults = array(
-			array(
-				'title'       => __( 'Podržane zajednice', 'cko-theme' ),
-				'value'       => '120+',
-				'description' => __( 'Lokalne inicijative koje su dobile našu podršku.', 'cko-theme' ),
-				'icon'        => '',
-			),
-			array(
-				'title'       => __( 'Aktivni projekti', 'cko-theme' ),
-				'value'       => '35',
-				'description' => __( 'Programi koje trenutno realizujemo sa partnerima.', 'cko-theme' ),
-				'icon'        => '',
-			),
-			array(
-				'title'       => __( 'Partner organizacije', 'cko-theme' ),
-				'value'       => '18',
-				'description' => __( 'Organizacije sa kojima gradimo dugoročan uticaj.', 'cko-theme' ),
-				'icon'        => '',
-			),
-		);
-
-		for ( $index = 0; $index < 3; $index++ ) {
-			$item = isset( $impact_items[ $index ] ) && is_array( $impact_items[ $index ] ) ? $impact_items[ $index ] : array();
-			$impact_items[ $index ] = array(
-				'title'       => isset( $item['title'] ) && '' !== $item['title'] ? $item['title'] : $impact_defaults[ $index ]['title'],
-				'value'       => isset( $item['value'] ) && '' !== $item['value'] ? $item['value'] : $impact_defaults[ $index ]['value'],
-				'description' => isset( $item['description'] ) && '' !== $item['description'] ? $item['description'] : $impact_defaults[ $index ]['description'],
-				'icon'        => isset( $item['icon'] ) ? $item['icon'] : '',
-			);
+/**
+ * Tri broja. Na engleskoj stranici prazna polja uzimaju broj i ikonicu sa srpske.
+ *
+ * @param int $page_id Stranica.
+ * @return array
+ */
+function cko_get_impact_items( $page_id ) {
+	$own  = get_post_meta( $page_id, 'cko_impact_items', true );
+	$base = get_post_meta( (int) get_option( 'page_on_front' ), 'cko_impact_items', true );
+	$out  = array();
+	for ( $i = 0; $i < 3; $i++ ) {
+		$item = wp_parse_args( is_array( $own ) && isset( $own[ $i ] ) ? $own[ $i ] : array(), array( 'title' => '', 'value' => '', 'description' => '', 'icon' => '' ) );
+		if ( 'en' === cko_lang() && is_array( $base ) && isset( $base[ $i ] ) ) {
+			if ( '' === $item['value'] ) {
+				// 20.000 se na engleskom piše 20,000.
+				$item['value'] = preg_replace( '/(?<=\d)\.(?=\d{3})/', ',', (string) ( isset( $base[ $i ]['value'] ) ? $base[ $i ]['value'] : '' ) );
+			}
+			if ( '' === $item['icon'] ) {
+				$item['icon'] = (string) ( isset( $base[ $i ]['icon'] ) ? $base[ $i ]['icon'] : '' );
+			}
+			foreach ( array( 'title', 'description' ) as $k ) {
+				$item[ $k ] = '' !== $item[ $k ] ? $item[ $k ] : cko_t( "fp_impact_{$i}_{$k}" );
+			}
 		}
-
-		return array(
-			'hero_kicker'            => get_post_meta( $page_id, 'cko_hero_kicker', true ) ?: __( 'Community • Impact • Action', 'cko-theme' ),
-			'hero_title'             => get_post_meta( $page_id, 'cko_hero_title', true ) ?: get_the_title( $page_id ),
-			'hero_text'              => get_post_meta( $page_id, 'cko_hero_text', true ) ?: get_bloginfo( 'description' ),
-			'hero_cta_text'          => get_post_meta( $page_id, 'cko_hero_cta_text', true ) ?: __( 'Saznaj više', 'cko-theme' ),
-			'hero_cta_url'           => get_post_meta( $page_id, 'cko_hero_cta_url', true ) ?: '#',
-			'hero_image'             => get_the_post_thumbnail_url( $page_id, 'full' ),
-			'slider_images'          => cko_get_front_page_slider_images( $page_id ),
-			'impact_title'           => get_post_meta( $page_id, 'cko_impact_title', true ) ?: __( 'Naš uticaj', 'cko-theme' ),
-			'impact_items'           => $impact_items,
-			'recent_news_title'      => get_post_meta( $page_id, 'cko_recent_news_title', true ) ?: __( 'Recent News', 'cko-theme' ),
-			'recent_news_link_text'  => get_post_meta( $page_id, 'cko_recent_news_link_text', true ) ?: __( 'See all', 'cko-theme' ),
-			'cta_title'              => get_post_meta( $page_id, 'cko_cta_title', true ) ?: __( 'Podržite naš rad', 'cko-theme' ),
-			'cta_text'               => get_post_meta( $page_id, 'cko_cta_text', true ) ?: __( 'Pridružite se zajednici koja gradi održive promene.', 'cko-theme' ),
-			'cta_button_text'        => get_post_meta( $page_id, 'cko_cta_button_text', true ) ?: __( 'Kontaktirajte nas', 'cko-theme' ),
-			'cta_button_url'         => get_post_meta( $page_id, 'cko_cta_button_url', true ) ?: '#kontakt',
-		);
+		$item['shape'] = array( 'dogadjaji', 'mreze', 'ljudi' )[ $i ];
+		if ( '' !== $item['value'] ) {
+			$out[] = $item;
+		}
 	}
+	return $out;
 }
 
-if ( ! function_exists( 'cko_render_front_page' ) ) {
-	/**
-	 * Render structured NGO-like front page.
-	 */
-	function cko_render_front_page() {
-		$data = cko_get_front_page_data();
-		get_template_part( 'views/page-templates/front-page-ngo', null, array( 'front' => $data ) );
-	}
+/** Podaci početne. */
+function cko_get_front_page_data() {
+	$id  = get_queried_object_id();
+	$get = function ( $key, $default ) use ( $id ) {
+		$value = trim( (string) get_post_meta( $id, $key, true ) );
+		return '' !== $value && '#' !== $value ? $value : $default;
+	};
+	$contact = cko_page_url( 'kontakt' );
+	return array(
+		'kicker'       => $get( 'cko_hero_kicker', cko_t( 'fp_kicker' ) ),
+		'title'        => $get( 'cko_hero_title', cko_t( 'fp_title' ) ),
+		'text'         => $get( 'cko_hero_text', cko_t( 'fp_text' ) ),
+		'cta_text'     => $get( 'cko_hero_cta_text', cko_t( 'fp_cta' ) ),
+		'cta_url'      => $get( 'cko_hero_cta_url', $contact ),
+		'slides'       => cko_get_front_page_slider_ids( $id ),
+		'impact_title' => $get( 'cko_impact_title', cko_t( 'fp_impact' ) ),
+		'impact'       => cko_get_impact_items( $id ),
+		'events_title' => $get( 'cko_events_title', cko_t( 'upcoming' ) ),
+		'events'       => cko_get_events( true, 4 ),
+		'news_title'   => $get( 'cko_recent_news_title', cko_t( 'fp_news' ) ),
+		'news_link'    => $get( 'cko_recent_news_link_text', cko_t( 'all_news' ) ),
+		'end_title'    => $get( 'cko_cta_title', cko_t( 'fp_cta_title' ) ),
+		'end_text'     => $get( 'cko_cta_text', cko_t( 'fp_cta_text' ) ),
+		'end_button'   => $get( 'cko_cta_button_text', cko_t( 'fp_cta_button' ) ),
+		'end_url'      => $get( 'cko_cta_button_url', $contact ),
+	);
+}
+
+/** Prikaz početne. */
+function cko_render_front_page() {
+	get_template_part( 'views/page-templates/front-page-ngo', null, array( 'front' => cko_get_front_page_data() ) );
 }

@@ -1,51 +1,65 @@
 :root {
-    --primary-color: #8a6edd;
-    --secondary-color: #f3ebdd;
-    --accent-color: #472e57;
-    --text-color: #2a1f35;
-    --surface-color: #fffdf8;
-    --muted-color: #6f6480;
-    --container-width: 1120px;
-    --radius-md: 14px;
-    --shadow-soft: 0 12px 30px rgba(71, 46, 87, 0.08);
-    --transition-base: 280ms cubic-bezier(0.2, 0.65, 0.2, 1);
+	--pink: #da7fb4;
+	--pink-light: #f8e3ef;
+	--orange: #f04e23;
+	--ink: #040707;
+	--paper: #fff;
+	--display: "Protest Strike", Impact, sans-serif;
+	--text: "Familjen Grotesk", system-ui, sans-serif;
+	--gap: clamp(1.25rem, 3vw, 2.5rem);
+	--section: clamp(3.5rem, 8vw, 7rem);
+	--print: url("../images/stampa.png");
+	--arch: url("../images/luk.svg");
+	--arch-band: url("../images/luk-traka.svg");
+	--face: url("../images/luk-lice.svg");
 }
 
-* {
-    box-sizing: border-box;
-}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 6rem; -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 400 1.125rem/1.6 var(--text); color: var(--ink); background: var(--paper); }
+body.menu-open { overflow: hidden; }
+img { max-width: 100%; height: auto; }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: .14em; text-underline-offset: .2em; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.site-header :focus-visible, .site-footer :focus-visible, .color-ink :focus-visible { outline-color: var(--paper); }
 
-html {
-    scroll-behavior: smooth;
-}
+h1, h2, h3, h4 { margin: 0; font-family: var(--display); font-weight: 400; line-height: 1.02; text-wrap: balance; overflow-wrap: break-word; }
+h1 { font-size: clamp(2.75rem, 7vw, 5.75rem); line-height: .96; }
+h2 { font-size: clamp(2.1rem, 4.6vw, 3.6rem); }
+h3 { font-size: clamp(1.45rem, 2.2vw, 1.8rem); line-height: 1.08; }
 
-body {
-    margin: 0;
-    font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-    color: var(--text-color);
-    background: linear-gradient(180deg, #ffffff 0%, var(--secondary-color) 100%);
-    line-height: 1.7;
-}
+/* Sitne rupice u boji, kao na otisku logoa. */
+.print { -webkit-mask: var(--print) 0 0 / 420px; mask: var(--print) 0 0 / 420px; }
 
-body.menu-open {
-    overflow: hidden;
-}
+.container { width: min(100% - 2.5rem, 1240px); margin-inline: auto; }
+.section { padding-block: var(--section); }
 
-a {
-    color: var(--primary-color);
-    text-decoration: none;
-    transition: color var(--transition-base);
+.button, .wp-block-button__link, .entry-content input[type="submit"] {
+	display: inline-block; padding: .8em 1.35em; border: 0; border-radius: 0; background: var(--ink); color: var(--paper);
+	font: 700 1.06rem/1.2 var(--text); text-decoration: none; cursor: pointer;
 }
+.button:hover, .wp-block-button__link:hover { background: var(--orange); color: var(--ink); }
+.events-band .button:hover, .is-orange .button:hover, .color-orange .button:hover { background: var(--paper); color: var(--ink); }
+.color-ink .button { background: var(--pink); color: var(--ink); }
+.color-ink .button:hover { background: var(--orange); }
+.button[disabled] { opacity: .6; cursor: default; }
 
-a:hover {
-    color: var(--accent-color);
-}
+.color-pink { --field: var(--pink); --on: var(--ink); }
+.color-orange { --field: var(--orange); --on: var(--ink); }
+.color-ink { --field: var(--ink); --on: var(--paper); }
 
-h1,
-h2,
-h3,
-h4 {
-    color: var(--accent-color);
-    letter-spacing: -0.02em;
-    line-height: 1.2;
+.face-arch { display: block; aspect-ratio: 1119 / 1257; background: var(--ink); -webkit-mask: var(--face) center / 100% 100% no-repeat; mask: var(--face) center / 100% 100% no-repeat; }
+.arch-window { overflow: hidden; -webkit-mask: var(--arch) center / 100% 100% no-repeat; mask: var(--arch) center / 100% 100% no-repeat; background: var(--pink); }
+.arch-window img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.skip-link { position: absolute; left: 1rem; top: -5rem; z-index: 500; padding: .7rem 1rem; background: var(--paper); }
+.skip-link:focus { top: 1rem; }
+.empty-note { max-width: 34ch; margin: 0; font-size: 1.35rem; line-height: 1.4; }
+
+@media (prefers-reduced-motion: reduce) {
+	html { scroll-behavior: auto; }
+	*, *::before, *::after { transition: none !important; animation: none !important; }
 }
+/* Na malim slovima rupice smetaju čitanju. */
+@media (max-width: 640px) { .print { -webkit-mask: none; mask: none; } }

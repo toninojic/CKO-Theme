@@ -1,192 +1,149 @@
 (function () {
-  const body = document.body;
-  const menuToggle = document.querySelector('.menu-toggle');
-  const mobileDrawer = document.querySelector('.mobile-drawer');
-  const overlay = document.querySelector('.nav-overlay');
-  const closeBtn = document.querySelector('.mobile-drawer-close');
+  const cko = window.ckoTheme || {};
+  const text = cko.text || {};
 
-  const revealObserver = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          revealObserver.unobserve(entry.target);
-        }
-      });
-    },
-    { threshold: 0.15 }
-  );
-
-  const observeReveals = (scope = document) => {
-    scope.querySelectorAll('.reveal').forEach((el) => revealObserver.observe(el));
-  };
-
-  if (menuToggle && mobileDrawer && overlay) {
-    const closeMenu = () => {
-      menuToggle.classList.remove('is-active');
-      menuToggle.setAttribute('aria-expanded', 'false');
-      menuToggle.setAttribute('aria-label', 'Open menu');
-      mobileDrawer.classList.remove('is-open');
-      mobileDrawer.setAttribute('aria-hidden', 'true');
-      overlay.classList.remove('is-open');
-      body.classList.remove('menu-open');
+  const toggle = document.querySelector('.menu-toggle');
+  if (toggle) {
+    const setMenu = (open) => {
+      document.body.classList.toggle('menu-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? text.closeMenu : text.openMenu);
     };
-
-    const openMenu = () => {
-      menuToggle.classList.add('is-active');
-      menuToggle.setAttribute('aria-expanded', 'true');
-      menuToggle.setAttribute('aria-label', 'Close menu');
-      mobileDrawer.classList.add('is-open');
-      mobileDrawer.setAttribute('aria-hidden', 'false');
-      overlay.classList.add('is-open');
-      body.classList.add('menu-open');
-    };
-
-    menuToggle.addEventListener('click', function () {
-      if (mobileDrawer.classList.contains('is-open')) {
-        closeMenu();
-      } else {
-        openMenu();
+    toggle.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+    document.querySelectorAll('.header-nav a').forEach((link) => link.addEventListener('click', () => setMenu(false)));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && document.body.classList.contains('menu-open')) {
+        setMenu(false);
+        toggle.focus();
       }
     });
-
-    overlay.addEventListener('click', closeMenu);
-    if (closeBtn) closeBtn.addEventListener('click', closeMenu);
-
-    mobileDrawer.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', closeMenu);
-    });
-
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') closeMenu();
-    });
+    window.matchMedia('(min-width: 901px)').addEventListener('change', () => setMenu(false));
   }
 
-  const sliders = document.querySelectorAll('.hero-slider');
-  sliders.forEach((slider) => {
-    const slides = Array.from(slider.querySelectorAll('.hero-slider__slide'));
-    const dots = Array.from(slider.querySelectorAll('[data-slider-dot]'));
-    const previousButton = slider.querySelector('[data-slider-prev]');
-    const nextButton = slider.querySelector('[data-slider-next]');
-    const delay = Math.max(2500, Number(slider.dataset.sliderDelay || '5000'));
-    let currentIndex = Math.max(
-      0,
-      slides.findIndex((slide) => slide.classList.contains('is-active'))
-    );
-    let timerId = null;
+  document.querySelectorAll('[data-slider]').forEach((slider) => {
+    const slides = Array.from(slider.querySelectorAll('.slide'));
+    const dots = Array.from(slider.querySelectorAll('.slider-dot'));
+    const pause = slider.querySelector('.slider-pause');
+    let current = 0;
+    let timer = null;
 
-    if (!slides.length) {
-      return;
-    }
-
-    const showSlide = (index) => {
-      currentIndex = (index + slides.length) % slides.length;
-
-      slides.forEach((slide, slideIndex) => {
-        const isActive = slideIndex === currentIndex;
-        slide.classList.toggle('is-active', isActive);
-        slide.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+    const show = (index) => {
+      current = (index + slides.length) % slides.length;
+      slides.forEach((slide, i) => {
+        slide.classList.toggle('is-active', i === current);
+        slide.toggleAttribute('aria-hidden', i !== current);
+        if (i !== current) slide.setAttribute('aria-hidden', 'true');
       });
-
-      dots.forEach((dot, dotIndex) => {
-        const isActive = dotIndex === currentIndex;
-        dot.classList.toggle('is-active', isActive);
-        dot.setAttribute('aria-current', isActive ? 'true' : 'false');
+      dots.forEach((dot, i) => {
+        dot.classList.toggle('is-active', i === current);
+        if (i === current) dot.setAttribute('aria-current', 'true');
+        else dot.removeAttribute('aria-current');
       });
     };
-
-    const stopAutoplay = () => {
-      if (timerId) {
-        window.clearInterval(timerId);
-        timerId = null;
-      }
+    const play = (on) => {
+      window.clearInterval(timer);
+      timer = on ? window.setInterval(() => show(current + 1), 5000) : null;
+      pause.classList.toggle('is-paused', !on);
+      pause.setAttribute('aria-label', on ? text.pause : text.play);
     };
 
-    const startAutoplay = () => {
-      if (slides.length < 2) {
-        return;
-      }
-
-      stopAutoplay();
-      timerId = window.setInterval(() => showSlide(currentIndex + 1), delay);
-    };
-
-    previousButton?.addEventListener('click', () => {
-      showSlide(currentIndex - 1);
-      startAutoplay();
-    });
-
-    nextButton?.addEventListener('click', () => {
-      showSlide(currentIndex + 1);
-      startAutoplay();
-    });
-
-    dots.forEach((dot) => {
-      dot.addEventListener('click', () => {
-        showSlide(Number(dot.dataset.sliderDot || '0'));
-        startAutoplay();
-      });
-    });
-
-    slider.addEventListener('mouseenter', stopAutoplay);
-    slider.addEventListener('mouseleave', startAutoplay);
-    slider.addEventListener('focusin', stopAutoplay);
-    slider.addEventListener('focusout', startAutoplay);
-
-    showSlide(currentIndex);
-    startAutoplay();
+    pause.addEventListener('click', () => play(!timer));
+    dots.forEach((dot, i) => dot.addEventListener('click', () => { show(i); play(false); }));
+    show(0);
+    play(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   });
 
-  const loadMoreButtons = document.querySelectorAll('.cko-load-more');
-  loadMoreButtons.forEach((button) => {
+  document.querySelectorAll('.cko-load-more').forEach((button) => {
     button.addEventListener('click', async () => {
-      const targetId = button.getAttribute('data-target');
-      const wrapper = document.getElementById(targetId);
-      if (!wrapper || button.classList.contains('is-loading')) return;
-
-      const page = Number(wrapper.dataset.currentPage || '1') + 1;
-      const postsPerPage = Number(wrapper.dataset.postsPerPage || '6');
-
-      button.classList.add('is-loading');
-      button.textContent = 'Loading...';
-
+      const wrapper = button.closest('.cko-news');
+      const page = Number(wrapper.dataset.page) + 1;
+      button.disabled = true;
+      button.textContent = text.loading;
       try {
-        const formData = new URLSearchParams();
-        formData.append('action', 'cko_load_more_posts');
-        formData.append('nonce', window.ckoTheme?.nonce || '');
-        formData.append('page', String(page));
-        formData.append('posts_per_page', String(postsPerPage));
-
-        const response = await fetch(window.ckoTheme?.ajaxUrl || '', {
+        const response = await fetch(cko.ajaxUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-          body: formData.toString(),
+          body: new URLSearchParams({
+            action: 'cko_load_more_posts',
+            page: String(page),
+            posts_per_page: wrapper.dataset.perPage,
+            lang: wrapper.dataset.lang,
+            project: wrapper.dataset.project,
+            kind: wrapper.dataset.kind,
+          }),
         });
-
-        const data = await response.json();
-        if (!data?.success) {
+        const result = await response.json();
+        const grid = wrapper.querySelector('.news-grid');
+        const before = grid.children.length;
+        grid.insertAdjacentHTML('beforeend', result.data.html);
+        wrapper.dataset.page = String(page);
+        grid.children[before]?.querySelector('h3 a')?.focus();
+        if (!result.data.has_more) {
           button.remove();
           return;
         }
-
-        const grid = wrapper.querySelector('.cko-news-grid');
-        if (grid) {
-          const fragment = document.createRange().createContextualFragment(data.data.html);
-          grid.appendChild(fragment);
-          observeReveals(grid);
-        }
-
-        wrapper.dataset.currentPage = String(data.data.next_page - 1);
-        button.classList.remove('is-loading');
-        button.textContent = 'Load More';
-
-        if (!data.data.has_more) button.remove();
-      } catch (err) {
-        button.classList.remove('is-loading');
-        button.textContent = 'Load More';
+      } catch (error) {
+        // Dugme ostaje, pa može ponovo da se klikne.
       }
+      button.disabled = false;
+      button.textContent = text.loadMore;
     });
   });
 
-  observeReveals();
+  // Kolačići analitike se uključuju tek posle pristanka. Izbor važi godinu dana.
+  // Početno stanje postavlja models/theme-consent.php u zaglavlju.
+  const banner = document.querySelector('.cookie-banner');
+  if (banner) {
+    const storageKey = 'cko_consent';
+    const gaId = banner.dataset.ga;
+
+    const readChoice = () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        return saved && Date.now() - saved.time < 365 * 864e5 ? saved.choice : '';
+      } catch (error) {
+        return '';
+      }
+    };
+    const allowAnalytics = () => {
+      if (!gaId || !window.gtag) return;
+      const wasOff = window[`ga-disable-${gaId}`];
+      window[`ga-disable-${gaId}`] = false;
+      window.gtag('consent', 'update', { analytics_storage: 'granted' });
+      if (wasOff) window.gtag('event', 'page_view');
+    };
+    const stopAnalytics = () => {
+      if (!gaId || !window.gtag) return;
+      window.gtag('consent', 'update', { analytics_storage: 'denied' });
+      window[`ga-disable-${gaId}`] = true;
+      removeAnalyticsCookies();
+    };
+    const removeAnalyticsCookies = () => {
+      const host = location.hostname.replace(/^www\./, '');
+      document.cookie.split(';').map((item) => item.split('=')[0].trim()).filter((name) => /^_ga/.test(name)).forEach((name) => {
+        ['', `;domain=${location.hostname}`, `;domain=.${host}`].forEach((domain) => {
+          document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/${domain}`;
+        });
+      });
+    };
+
+    banner.querySelectorAll('[data-consent]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const choice = button.dataset.consent;
+        try {
+          localStorage.setItem(storageKey, JSON.stringify({ choice, time: Date.now() }));
+        } catch (error) {
+          // Bez skladišta izbor važi samo za ovu stranicu.
+        }
+        banner.hidden = true;
+        if (choice === 'yes') allowAnalytics();
+        else stopAnalytics();
+      });
+    });
+    document.querySelector('.cookie-open')?.addEventListener('click', () => {
+      banner.hidden = false;
+      banner.querySelector('button').focus();
+    });
+
+    if (!readChoice()) banner.hidden = false;
+  }
 })();

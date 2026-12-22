@@ -5,19 +5,29 @@
  * @package CkoTheme
  */
 
-if ( ! function_exists( 'cko_register_page_meta_boxes' ) ) {
-	/**
-	 * Register meta boxes for pages.
-	 */
-	function cko_register_page_meta_boxes( $post = null ) {
-		add_meta_box( 'cko-language-settings', __( 'CKO • Language Settings', 'cko-theme' ), 'cko_render_language_settings_meta_box', 'page', 'side', 'default' );
-		add_meta_box( 'cko-frontpage-content', __( 'CKO • Front Page Content', 'cko-theme' ), 'cko_render_frontpage_content_meta_box', 'page', 'normal', 'default' );
-		add_meta_box( 'cko-impact-items', __( 'CKO • Impact Items', 'cko-theme' ), 'cko_render_impact_items_meta_box', 'page', 'normal', 'default' );
+/**
+ * Da li je stranica početna ili njen prevod.
+ *
+ * @param int $post_id ID.
+ * @return bool
+ */
+function cko_is_front_page_post( $post_id ) {
+	$front = (int) get_option( 'page_on_front' );
+	return $front && ( $front === (int) $post_id || absint( get_post_meta( $front, 'cko_alt_lang_page_id', true ) ) === (int) $post_id );
+}
 
-		if ( $post instanceof WP_Post && (int) get_option( 'page_on_front' ) === (int) $post->ID ) {
-			add_meta_box( 'cko-frontpage-slider', __( 'CKO • Front Page Slider', 'cko-theme' ), 'cko_render_frontpage_slider_meta_box', 'page', 'normal', 'default' );
-		}
+/**
+ * Kutije za početnu; na ostalim stranicama se ne prikazuju.
+ *
+ * @param WP_Post $post Stranica.
+ */
+function cko_register_page_meta_boxes( $post ) {
+	if ( ! cko_is_front_page_post( $post->ID ) ) {
+		return;
 	}
+	add_meta_box( 'cko-frontpage-content', 'Početna: tekstovi', 'cko_render_frontpage_content_meta_box', 'page', 'normal', 'high' );
+	add_meta_box( 'cko-frontpage-slider', 'Početna: slike na vrhu', 'cko_render_frontpage_slider_meta_box', 'page', 'normal', 'high' );
+	add_meta_box( 'cko-impact-items', 'Početna: tri broja', 'cko_render_impact_items_meta_box', 'page', 'normal', 'high' );
 }
 add_action( 'add_meta_boxes_page', 'cko_register_page_meta_boxes' );
 
@@ -49,54 +59,14 @@ if ( ! function_exists( 'cko_enqueue_page_meta_assets' ) ) {
 			'cko-admin-page-meta',
 			'ckoPageMeta',
 			array(
-				'chooseImage'  => __( 'Choose image', 'cko-theme' ),
-				'replaceImage' => __( 'Replace image', 'cko-theme' ),
-				'useImage'     => __( 'Use this image', 'cko-theme' ),
+				'chooseImage'  => 'Izaberi sliku',
+				'replaceImage' => 'Zameni sliku',
+				'useImage'     => 'Koristi ovu sliku',
 			)
 		);
 	}
 }
 add_action( 'admin_enqueue_scripts', 'cko_enqueue_page_meta_assets' );
-
-if ( ! function_exists( 'cko_render_language_settings_meta_box' ) ) {
-	/**
-	 * Render language relation field.
-	 *
-	 * @param WP_Post $post Current post object.
-	 */
-	function cko_render_language_settings_meta_box( $post ) {
-		wp_nonce_field( 'cko_save_page_meta', 'cko_page_meta_nonce' );
-		$current_alt = absint( get_post_meta( $post->ID, 'cko_alt_lang_page_id', true ) );
-		$pages       = get_pages(
-			array(
-				'post_status'  => array( 'publish', 'draft', 'private' ),
-				'sort_column'  => 'post_title',
-				'sort_order'   => 'ASC',
-				'exclude'      => array( $post->ID ),
-				'hierarchical' => 0,
-			)
-		);
-		?>
-		<p>
-			<label for="cko_page_language"><strong><?php esc_html_e( 'Current page language', 'cko-theme' ); ?></strong></label>
-			<?php $page_language = get_post_meta( $post->ID, 'cko_page_language', true ); ?>
-			<select id="cko_page_language" name="cko_page_language" class="widefat" style="margin-bottom:8px;">
-				<option value="sr" <?php selected( $page_language ? $page_language : 'sr', 'sr' ); ?>>SR</option>
-				<option value="en" <?php selected( $page_language, 'en' ); ?>>EN</option>
-			</select>
-			<label for="cko_alt_lang_page_id"><strong><?php esc_html_e( 'Alternative language page', 'cko-theme' ); ?></strong></label>
-			<select id="cko_alt_lang_page_id" name="cko_alt_lang_page_id" class="widefat">
-				<option value="0"><?php esc_html_e( '— Not linked —', 'cko-theme' ); ?></option>
-				<?php foreach ( $pages as $page ) : ?>
-					<option value="<?php echo esc_attr( $page->ID ); ?>" <?php selected( $current_alt, (int) $page->ID ); ?>>
-						<?php echo esc_html( sprintf( '#%1$d — %2$s', (int) $page->ID, $page->post_title ) ); ?>
-					</option>
-				<?php endforeach; ?>
-			</select>
-		</p>
-		<?php
-	}
-}
 
 if ( ! function_exists( 'cko_render_frontpage_content_meta_box' ) ) {
 	/**
@@ -113,6 +83,7 @@ if ( ! function_exists( 'cko_render_frontpage_content_meta_box' ) ) {
 			'cko_hero_cta_text',
 			'cko_hero_cta_url',
 			'cko_impact_title',
+			'cko_events_title',
 			'cko_recent_news_title',
 			'cko_recent_news_link_text',
 			'cko_cta_title',
@@ -125,25 +96,27 @@ if ( ! function_exists( 'cko_render_frontpage_content_meta_box' ) ) {
 			$values[ $key ] = (string) get_post_meta( $post->ID, $key, true );
 		}
 		?>
-		<h4 style="margin-top:0;"><?php esc_html_e( 'Hero sekcija', 'cko-theme' ); ?></h4>
-		<p><label><?php esc_html_e( 'Kicker', 'cko-theme' ); ?><input type="text" class="widefat" name="cko_hero_kicker" value="<?php echo esc_attr( $values['cko_hero_kicker'] ); ?>"></label></p>
-		<p><label><?php esc_html_e( 'Naslov', 'cko-theme' ); ?><input type="text" class="widefat" name="cko_hero_title" value="<?php echo esc_attr( $values['cko_hero_title'] ); ?>"></label></p>
-		<p><label><?php esc_html_e( 'Opis', 'cko-theme' ); ?><textarea class="widefat" rows="3" name="cko_hero_text"><?php echo esc_textarea( $values['cko_hero_text'] ); ?></textarea></label></p>
-		<p><label><?php esc_html_e( 'CTA tekst', 'cko-theme' ); ?><input type="text" class="widefat" name="cko_hero_cta_text" value="<?php echo esc_attr( $values['cko_hero_cta_text'] ); ?>"></label></p>
-		<p><label><?php esc_html_e( 'CTA URL', 'cko-theme' ); ?><input type="url" class="widefat" name="cko_hero_cta_url" value="<?php echo esc_attr( $values['cko_hero_cta_url'] ); ?>"></label></p>
+		<p class="description">Prazno polje prikazuje podrazumevani tekst na jeziku stranice.</p>
+		<h4>Vrh stranice</h4>
+		<p><label>Mali tekst iznad naslova<input type="text" class="widefat" name="cko_hero_kicker" value="<?php echo esc_attr( $values['cko_hero_kicker'] ); ?>"></label></p>
+		<p><label>Naslov<input type="text" class="widefat" name="cko_hero_title" value="<?php echo esc_attr( $values['cko_hero_title'] ); ?>"></label></p>
+		<p><label>Opis<textarea class="widefat" rows="3" name="cko_hero_text"><?php echo esc_textarea( $values['cko_hero_text'] ); ?></textarea></label></p>
+		<p><label>Tekst na dugmetu<input type="text" class="widefat" name="cko_hero_cta_text" value="<?php echo esc_attr( $values['cko_hero_cta_text'] ); ?>"></label></p>
+		<p><label>Link dugmeta<input type="url" class="widefat" name="cko_hero_cta_url" value="<?php echo esc_attr( $values['cko_hero_cta_url'] ); ?>"></label></p>
 		<hr>
-		<h4><?php esc_html_e( 'Impact sekcija', 'cko-theme' ); ?></h4>
-		<p><label><?php esc_html_e( 'Naslov sekcije', 'cko-theme' ); ?><input type="text" class="widefat" name="cko_impact_title" value="<?php echo esc_attr( $values['cko_impact_title'] ); ?>"></label></p>
+		<h4>Brojevi</h4>
+		<p><label>Naslov<input type="text" class="widefat" name="cko_impact_title" value="<?php echo esc_attr( $values['cko_impact_title'] ); ?>"></label></p>
 		<hr>
-		<h4><?php esc_html_e( 'Recent news sekcija', 'cko-theme' ); ?></h4>
-		<p><label><?php esc_html_e( 'Naslov sekcije', 'cko-theme' ); ?><input type="text" class="widefat" name="cko_recent_news_title" value="<?php echo esc_attr( $values['cko_recent_news_title'] ); ?>"></label></p>
-		<p><label><?php esc_html_e( 'Tekst linka', 'cko-theme' ); ?><input type="text" class="widefat" name="cko_recent_news_link_text" value="<?php echo esc_attr( $values['cko_recent_news_link_text'] ); ?>"></label></p>
+		<h4>Najava događaja i vesti</h4>
+		<p><label>Naslov najave događaja<input type="text" class="widefat" name="cko_events_title" value="<?php echo esc_attr( $values['cko_events_title'] ); ?>"></label></p>
+		<p><label>Naslov vesti<input type="text" class="widefat" name="cko_recent_news_title" value="<?php echo esc_attr( $values['cko_recent_news_title'] ); ?>"></label></p>
+		<p><label>Tekst linka ka svim vestima<input type="text" class="widefat" name="cko_recent_news_link_text" value="<?php echo esc_attr( $values['cko_recent_news_link_text'] ); ?>"></label></p>
 		<hr>
-		<h4><?php esc_html_e( 'CTA sekcija', 'cko-theme' ); ?></h4>
-		<p><label><?php esc_html_e( 'CTA naslov', 'cko-theme' ); ?><input type="text" class="widefat" name="cko_cta_title" value="<?php echo esc_attr( $values['cko_cta_title'] ); ?>"></label></p>
-		<p><label><?php esc_html_e( 'CTA opis', 'cko-theme' ); ?><textarea class="widefat" rows="3" name="cko_cta_text"><?php echo esc_textarea( $values['cko_cta_text'] ); ?></textarea></label></p>
-		<p><label><?php esc_html_e( 'CTA dugme tekst', 'cko-theme' ); ?><input type="text" class="widefat" name="cko_cta_button_text" value="<?php echo esc_attr( $values['cko_cta_button_text'] ); ?>"></label></p>
-		<p><label><?php esc_html_e( 'CTA dugme URL / anchor', 'cko-theme' ); ?><input type="text" class="widefat" name="cko_cta_button_url" value="<?php echo esc_attr( $values['cko_cta_button_url'] ); ?>"></label></p>
+		<h4>Poziv na dnu stranice</h4>
+		<p><label>Naslov<input type="text" class="widefat" name="cko_cta_title" value="<?php echo esc_attr( $values['cko_cta_title'] ); ?>"></label></p>
+		<p><label>Opis<textarea class="widefat" rows="3" name="cko_cta_text"><?php echo esc_textarea( $values['cko_cta_text'] ); ?></textarea></label></p>
+		<p><label>Tekst na dugmetu<input type="text" class="widefat" name="cko_cta_button_text" value="<?php echo esc_attr( $values['cko_cta_button_text'] ); ?>"></label></p>
+		<p><label>Link dugmeta<input type="text" class="widefat" name="cko_cta_button_url" value="<?php echo esc_attr( $values['cko_cta_button_url'] ); ?>"></label></p>
 		<?php
 	}
 }
@@ -160,7 +133,7 @@ if ( ! function_exists( 'cko_render_frontpage_slider_meta_box' ) ) {
 		$image_ids = get_post_meta( $post->ID, 'cko_front_page_slider_images', true );
 		$image_ids = is_array( $image_ids ) ? array_slice( array_values( array_filter( array_map( 'absint', $image_ids ) ) ), 0, 7 ) : array();
 		?>
-		<p style="margin-top:0;"><?php esc_html_e( 'Select up to 7 images. Empty slots are ignored on the front page.', 'cko-theme' ); ?></p>
+		<p style="margin-top:0;">Izaberi do 7 slika. Prazna mesta se preskaču. Ako na engleskoj početnoj nema slika, prikazuju se slike sa srpske.</p>
 		<div class="cko-slider-meta">
 			<?php for ( $index = 0; $index < 7; $index++ ) : ?>
 				<?php
@@ -168,15 +141,15 @@ if ( ! function_exists( 'cko_render_frontpage_slider_meta_box' ) ) {
 				$thumb_url = $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : '';
 				?>
 				<div class="cko-slider-image-row<?php echo $image_id ? ' has-image' : ''; ?>" style="border:1px solid #ddd;padding:12px;margin-bottom:12px;" data-index="<?php echo esc_attr( $index ); ?>">
-					<h4 style="margin:0 0 10px;"><?php echo esc_html( sprintf( __( 'Slider image %d', 'cko-theme' ), $index + 1 ) ); ?></h4>
+					<h4 style="margin:0 0 10px;"><?php echo esc_html( sprintf( 'Slika %d', $index + 1 ) ); ?></h4>
 					<div class="cko-slider-preview" style="min-height:80px;margin-bottom:10px;">
 						<?php if ( $thumb_url ) : ?>
 							<img src="<?php echo esc_url( $thumb_url ); ?>" alt="" style="display:block;max-width:120px;height:auto;">
 						<?php endif; ?>
 					</div>
 					<input type="hidden" class="cko-slider-image-id" name="cko_front_page_slider_images[]" value="<?php echo esc_attr( $image_id ); ?>">
-					<button type="button" class="button cko-slider-upload-button"><?php echo esc_html( $image_id ? __( 'Replace image', 'cko-theme' ) : __( 'Choose image', 'cko-theme' ) ); ?></button>
-					<button type="button" class="button cko-slider-remove-button" <?php echo $image_id ? '' : 'hidden'; ?>><?php esc_html_e( 'Remove', 'cko-theme' ); ?></button>
+					<button type="button" class="button cko-slider-upload-button"><?php echo esc_html( $image_id ? 'Zameni sliku' : 'Izaberi sliku' ); ?></button>
+					<button type="button" class="button cko-slider-remove-button" <?php echo $image_id ? '' : 'hidden'; ?>>Ukloni</button>
 				</div>
 			<?php endfor; ?>
 		</div>
@@ -195,15 +168,15 @@ if ( ! function_exists( 'cko_render_impact_items_meta_box' ) ) {
 		$items = get_post_meta( $post->ID, 'cko_impact_items', true );
 		$items = is_array( $items ) ? array_values( $items ) : array();
 		?>
-		<p style="margin-top:0;"><?php esc_html_e( 'Unesite sadržaj za 3 impact kartice (naslov, broj/statistika, opis, opcioni URL ikonice).', 'cko-theme' ); ?></p>
+		<p style="margin-top:0;">Čita se kao jedna rečenica: tekst iznad, broj, tekst ispod. Broj bez vrednosti se ne prikazuje.</p>
 		<?php for ( $index = 0; $index < 3; $index++ ) : ?>
 			<?php $item = isset( $items[ $index ] ) && is_array( $items[ $index ] ) ? $items[ $index ] : array(); ?>
 			<div class="cko-impact-row" style="border:1px solid #ddd;padding:12px;margin-bottom:12px;">
-				<h4 style="margin:0 0 10px;"><?php echo esc_html( sprintf( __( 'Impact kartica %d', 'cko-theme' ), $index + 1 ) ); ?></h4>
-				<p><label><?php esc_html_e( 'Naslov', 'cko-theme' ); ?><input type="text" class="widefat" name="cko_impact_items[<?php echo esc_attr( $index ); ?>][title]" value="<?php echo esc_attr( isset( $item['title'] ) ? (string) $item['title'] : '' ); ?>"></label></p>
-				<p><label><?php esc_html_e( 'Broj / statistika', 'cko-theme' ); ?><input type="text" class="widefat" name="cko_impact_items[<?php echo esc_attr( $index ); ?>][value]" value="<?php echo esc_attr( isset( $item['value'] ) ? (string) $item['value'] : '' ); ?>"></label></p>
-				<p><label><?php esc_html_e( 'Opis', 'cko-theme' ); ?><textarea class="widefat" rows="2" name="cko_impact_items[<?php echo esc_attr( $index ); ?>][description]"><?php echo esc_textarea( isset( $item['description'] ) ? (string) $item['description'] : '' ); ?></textarea></label></p>
-				<p><label><?php esc_html_e( 'Ikonica / slika URL (opciono)', 'cko-theme' ); ?><input type="url" class="widefat" name="cko_impact_items[<?php echo esc_attr( $index ); ?>][icon]" value="<?php echo esc_attr( isset( $item['icon'] ) ? (string) $item['icon'] : '' ); ?>"></label></p>
+				<h4 style="margin:0 0 10px;"><?php echo esc_html( sprintf( 'Broj %d', $index + 1 ) ); ?></h4>
+				<p><label>Naslov<input type="text" class="widefat" name="cko_impact_items[<?php echo esc_attr( $index ); ?>][title]" value="<?php echo esc_attr( isset( $item['title'] ) ? (string) $item['title'] : '' ); ?>"></label></p>
+				<p><label>Broj<input type="text" class="widefat" name="cko_impact_items[<?php echo esc_attr( $index ); ?>][value]" value="<?php echo esc_attr( isset( $item['value'] ) ? (string) $item['value'] : '' ); ?>"></label></p>
+				<p><label>Opis<textarea class="widefat" rows="2" name="cko_impact_items[<?php echo esc_attr( $index ); ?>][description]"><?php echo esc_textarea( isset( $item['description'] ) ? (string) $item['description'] : '' ); ?></textarea></label></p>
+				<p><label>Link ka svojoj ikonici (prazno = crtež u stilu logoa)<input type="url" class="widefat" name="cko_impact_items[<?php echo esc_attr( $index ); ?>][icon]" value="<?php echo esc_attr( isset( $item['icon'] ) ? (string) $item['icon'] : '' ); ?>"></label></p>
 			</div>
 		<?php endfor; ?>
 		<?php
@@ -228,9 +201,8 @@ if ( ! function_exists( 'cko_save_page_meta_fields' ) ) {
 		}
 
 		$scalar_fields = array(
-			'cko_page_language',
-			'cko_alt_lang_page_id', 'cko_hero_kicker', 'cko_hero_title', 'cko_hero_text', 'cko_hero_cta_text', 'cko_hero_cta_url',
-			'cko_impact_title', 'cko_recent_news_title', 'cko_recent_news_link_text', 'cko_cta_title', 'cko_cta_text',
+			'cko_hero_kicker', 'cko_hero_title', 'cko_hero_text', 'cko_hero_cta_text', 'cko_hero_cta_url',
+			'cko_impact_title', 'cko_events_title', 'cko_recent_news_title', 'cko_recent_news_link_text', 'cko_cta_title', 'cko_cta_text',
 			'cko_cta_button_text', 'cko_cta_button_url',
 		);
 		foreach ( $scalar_fields as $field_key ) {
@@ -238,16 +210,12 @@ if ( ! function_exists( 'cko_save_page_meta_fields' ) ) {
 				continue;
 			}
 			$raw = wp_unslash( $_POST[ $field_key ] );
-			if ( 'cko_page_language' === $field_key ) {
-				$value = 'en' === $raw ? 'en' : 'sr';
-			} elseif ( 'cko_alt_lang_page_id' === $field_key ) {
-				$value = absint( $raw );
-			} elseif ( false !== strpos( $field_key, '_url' ) ) {
+			if ( false !== strpos( $field_key, '_url' ) ) {
 				$value = esc_url_raw( $raw );
 			} else {
 				$value = sanitize_textarea_field( $raw );
 			}
-			if ( '' === (string) $value || 0 === $value ) {
+			if ( '' === (string) $value ) {
 				delete_post_meta( $post_id, $field_key );
 			} else {
 				update_post_meta( $post_id, $field_key, $value );

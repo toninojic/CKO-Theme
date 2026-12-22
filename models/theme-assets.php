@@ -11,10 +11,9 @@ if ( ! function_exists( 'cko_enqueue_assets' ) ) {
 	 */
 	function cko_enqueue_assets() {
 		$css_files = array(
+			'fonts'      => '/assets/css/fonts.css',
 			'base'       => '/assets/css/base.css',
-			'layout'     => '/assets/css/layout.css',
 			'components' => '/assets/css/components.css',
-			'pages'      => '/assets/css/pages.css',
 		);
 
 		foreach ( $css_files as $handle => $path ) {
@@ -39,7 +38,14 @@ if ( ! function_exists( 'cko_enqueue_assets' ) ) {
 			'ckoTheme',
 			array(
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'cko_load_more_posts' ),
+				'text'    => array(
+					'openMenu'  => cko_t( 'open_menu' ),
+					'closeMenu' => cko_t( 'close_menu' ),
+					'loadMore'  => cko_t( 'load_more' ),
+					'loading'   => cko_t( 'loading' ),
+					'pause'     => cko_t( 'pause' ),
+					'play'      => cko_t( 'play' ),
+				),
 			)
 		);
 	}
